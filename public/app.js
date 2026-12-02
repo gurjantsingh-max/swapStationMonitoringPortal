@@ -45,6 +45,7 @@ const P = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/>',
+  camera: '<rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="M16 10.5 22 7v10l-6-3.5"/><circle cx="6.5" cy="10" r="1" fill="currentColor"/>',
   share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
 };
 const icon = (name, size = 18) => `<svg class="i" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${P[name] || ''}</svg>`;
@@ -218,6 +219,7 @@ function stationCard(s) {
       <div class="chip"><span>Live server</span><b class="${live}">${s.liveServer ? esc(s.liveServer.charAt(0) + s.liveServer.slice(1).toLowerCase()) : '-'}</b></div>
       <div class="chip"><span>Swap</span><b>${s.activeSwap ? esc(s.activeSwap.step) : 'Idle'}</b></div>
     </div>
+    ${s.online && s.cameraUrl ? `<div class="cam-row"><span class="btn primary" role="link" tabindex="0" data-href="${esc(s.cameraUrl)}" title="Open this tablet's live camera page (${esc(s.cameraUrl)})">${icon('camera', 15)}Live cameras</span></div>` : ''}
     <div class="modgrid">${s.modules.map((m) => `<div class="mod ${m.state}" title="${esc(m.name)}: ${esc(STATE_LABEL[m.state])}${m.problems.length ? ` - ${esc(m.problems[0])}` : ''}">${icon(MOD_ICON[m.id], 15)}<span>${esc(MOD_SHORT[m.id] || m.name)}</span></div>`).join('')}</div>
     ${!s.online ? `<div class="alert-line">${icon('signalOff', 15)}<span>Not reachable · last seen ${ago(s.lastSeen)}${s.lastError ? ` · ${esc(s.lastError)}` : ''}</span></div>`
       : first ? `<div class="alert-line ${first.state === 'error' ? '' : 'warn'}">${icon(first.state === 'error' ? 'x' : 'alert', 15)}<span><b>${esc(first.name)}:</b> ${esc(first.problems[0])}</span></div>` : ''}
@@ -260,7 +262,8 @@ function stationView(id) {
       $('#sHead').innerHTML = `<div class="station-head">${icoBox('tablet', STATE_COLOR[st])}
         <div><h1>${esc(s.label)} ${s.online ? pill('ok', 'Online', 'lg') : pill('error', 'Offline', 'lg')}</h1>
         <div class="sub">${esc([s.device.manufacturer, s.device.model].filter(Boolean).join(' '))} · IP ${esc(s.ip)} · <span class="mono">${esc(s.stationId || '-')}</span>
-        · ${s.online ? `on <b>${esc(s.screen?.name || '-')}</b>` : `last seen ${ago(t.lastSeen)}`}</div></div></div>`;
+        · ${s.online ? `on <b>${esc(s.screen?.name || '-')}</b>` : `last seen ${ago(t.lastSeen)}`}</div></div>
+        ${s.cameraUrl ? `<a class="btn primary head-cam${s.online ? '' : ' off'}" href="${esc(s.cameraUrl)}" target="_blank" rel="noopener" title="${s.online ? 'Opens the live camera page served by this tablet' : 'Tablet is offline: the page may not open'}">${icon('camera', 16)}Live cameras</a>` : ''}</div>`;
       const problems = d.modules.reduce((a, m) => a + m.problems.length, 0);
       const counts = { health: problems, issues: d.issueGroups.length };
       $('#sTabs').innerHTML = TABS.map(([k, l, ic]) => `<a href="${base}/${k}" class="${state.tab === k ? 'on' : ''}">${icon(ic, 17)}${l}${counts[k] ? `<span class="count">${counts[k]}</span>` : ''}</a>`).join('');
@@ -614,6 +617,16 @@ document.addEventListener('click', (e) => {
   if (state.expanded.has(k)) state.expanded.delete(k); else state.expanded.add(k);
   state.view?.refresh().catch(() => {});
 });
+
+// "Live cameras" inside a station card (the card itself is a link): open the tablet's camera page in a new tab.
+function openCam(e) {
+  const b = e.target.closest && e.target.closest('[data-href]');
+  if (!b || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); e.stopPropagation();
+  window.open(b.dataset.href, '_blank', 'noopener');
+}
+document.addEventListener('click', openCam, true);
+document.addEventListener('keydown', openCam, true);
 
 // Tooltip for any element with data-tip (chart bars, timeline segments, bars).
 const tip = $('#tip');

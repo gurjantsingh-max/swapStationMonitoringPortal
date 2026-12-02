@@ -173,6 +173,8 @@ function summary(t) {
     device: { manufacturer: d.manufacturer, model: d.model, androidVersion: d.androidVersion, appVersion: d.appVersion, battery: d.battery, network: d.network },
     screen: s.screen ? { id: s.screen.current, name: SCREENS[s.screen.current] || s.screen.current, since: s.screen.sinceMillis } : null,
     liveServer: s.liveServer ? s.liveServer.state : null,
+    // The recorder's own camera page on the tablet (same page as the app's "Live Cameras" button), Live tab.
+    cameraUrl: `http://${t.ip}:${(s.recorder && s.recorder.service && s.recorder.service.apiPort) || 8787}/#live`,
     activeSwap: s.activeSwap ? { step: s.activeSwap.step, swapId: s.activeSwap.swapId } : null,
     modules: mods.map((m) => ({ id: m.id, name: m.name, state: m.state, problems: m.problems.map((p) => p.title) })),
     openProblems: mods.reduce((a, m) => a + m.problems.length, 0),

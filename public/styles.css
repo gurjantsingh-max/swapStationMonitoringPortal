@@ -349,3 +349,11 @@ tr.detail td { background: var(--surface-2); }
 .kpi .label { padding-right: 44px; min-height: 20px; }
 .kpi .value { margin-top: 8px; }
 @media (max-width: 640px) { .kpi { display: block; } }
+
+/* Live cameras button (station card + station header) */
+.cam-row { display: flex; padding: 12px 20px 0; }
+.cam-row .btn { width: 100%; justify-content: center; }
+.cam-row .btn { padding: 7px 13px; }
+.station-head .head-cam { margin-left: auto; text-decoration: none; white-space: nowrap; }
+.station-head .head-cam.off { opacity: .55; }
+@media (max-width: 640px) { .station-head { flex-wrap: wrap; } .station-head .head-cam { margin-left: 0; } }
