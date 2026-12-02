@@ -178,11 +178,17 @@ function renderSide(stations) {
   if (!stations.length) { el.innerHTML = '<span class="side-empty">No tablets yet</span>'; return; }
   el.innerHTML = stations.map((s) => {
     const st = stationState(s);
-    return `<a href="#/station/${encodeURIComponent(s.deviceId)}" class="${state.stationId === s.deviceId ? 'on' : ''}">
-      <span class="sdot ${st === 'off' ? 'error' : st}"></span><span>${esc(s.label)}</span>${s.openProblems ? `<span class="n">${s.openProblems}</span>` : ''}</a>`;
+    const tip = st === 'off' ? 'Offline' : STATE_LABEL[st] || st;
+    // A small battery whose charge shows the station's state: full green = all OK, half amber = warning, low red = problem, empty = offline.
+    return `<a href="#/station/${encodeURIComponent(s.deviceId)}" class="${state.stationId === s.deviceId ? 'on' : ''}" title="${esc(s.label)}: ${esc(tip)}">
+      <span class="sbatt ${st}" aria-label="${esc(tip)}"><i></i></span><span>${esc(s.label)}</span>${s.openProblems ? `<span class="n">${s.openProblems}</span>` : ''}</a>`;
   }).join('');
 }
-async function overview() { const d = await api('/api/overview'); renderSide(d.stations); return d; }
+function renderFleet(d) {
+  $('#fleetOnline').innerHTML = `${d.totals.online}<small>/${d.totals.stations}</small>`;
+  $('#fleetSwaps').textContent = d.totals.swapsToday.completed;
+}
+async function overview() { const d = await api('/api/overview'); renderSide(d.stations); renderFleet(d); return d; }
 
 // Theme switch (auto / light / dark), remembered in this browser.
 function applyThemeButtons() {
@@ -290,7 +296,7 @@ function stationCard(s) {
       <div class="chip"><span>Live server</span><b class="${live}">${s.liveServer ? esc(s.liveServer.charAt(0) + s.liveServer.slice(1).toLowerCase()) : '-'}</b></div>
       <div class="chip"><span>Swap</span><b>${s.activeSwap ? esc(s.activeSwap.step) : 'Idle'}</b></div>
     </div>
-    ${s.online && s.cameraUrl ? `<div class="cam-row"><span class="btn primary" role="link" tabindex="0" data-href="${esc(s.cameraUrl)}" title="Open this tablet's live camera page (${esc(s.cameraUrl)})">${icon('camera', 15)}Live cameras</span></div>` : ''}
+    ${s.cameras && s.cameras.total ? `<div class="cam-row ${s.cameras.notWorking ? 'bad' : 'good'}">${icon('camera', 15)}<span>Cameras: <b>${s.cameras.working} of ${s.cameras.total} working</b>${s.cameras.notWorking ? ` · ${s.cameras.notWorking} not working` : ''}</span></div>` : ''}
     <div class="modgrid">${s.modules.map((m) => `<div class="mod ${m.state}" title="${esc(m.name)}: ${esc(STATE_LABEL[m.state])}${m.problems.length ? ` - ${esc(m.problems[0])}` : ''}">${icon(MOD_ICON[m.id], 15)}<span>${esc(MOD_SHORT[m.id] || m.name)}</span></div>`).join('')}</div>
     ${!s.online ? `<div class="alert-line">${icon('signalOff', 15)}<span>Not reachable · last seen ${ago(s.lastSeen)}${s.lastError ? ` · ${esc(s.lastError)}` : ''}</span></div>`
       : first ? `<div class="alert-line ${first.state === 'error' ? '' : 'warn'}">${icon(first.state === 'error' ? 'x' : 'alert', 15)}<span><b>${esc(first.name)}:</b> ${esc(first.problems[0])}</span></div>` : ''}
@@ -304,14 +310,14 @@ function stationCard(s) {
 
 // ------------------------------------------------------------------------------------------------ station
 
-const TABS = [['health', 'Health', 'health'], ['issues', 'Issues', 'alert'], ['swaps', 'Swaps', 'swaps'], ['connection', 'Connection', 'live-server'], ['logs', 'Flow & logs', 'logs'], ['tablet', 'Tablet info', 'tablet']];
+const TABS = [['health', 'Health', 'health'], ['cameras', 'Cameras', 'camera'], ['issues', 'Issues', 'alert'], ['swaps', 'Swaps', 'swaps'], ['connection', 'Connection', 'live-server'], ['logs', 'Flow & logs', 'logs'], ['tablet', 'Tablet info', 'tablet']];
 
 function stationView(id) {
   const base = `#/station/${encodeURIComponent(id)}`;
   app.innerHTML = `
     <div class="crumb"><a href="#/">Overview</a> › Station</div>
     <div class="page-head"><div id="sHead"><h1>Loading…</h1></div>
-      <div class="row">${state.tab === 'logs' || state.tab === 'tablet' ? '' : `<div class="seg" id="rangeSeg">${RANGES.map(([k, l]) => `<button data-r="${k}" class="${state.range === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}</div>
+      <div class="row">${['logs', 'tablet', 'cameras'].includes(state.tab) ? '' : `<div class="seg" id="rangeSeg">${RANGES.map(([k, l]) => `<button data-r="${k}" class="${state.range === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}</div>
     </div>
     <div class="tabs" id="sTabs"></div>
     <div id="sStatic"></div>
@@ -333,10 +339,9 @@ function stationView(id) {
       $('#sHead').innerHTML = `<div class="station-head">${icoBox('tablet', STATE_COLOR[st])}
         <div><h1>${esc(s.label)} ${s.online ? pill('ok', 'Online', 'lg') : pill('error', 'Offline', 'lg')}</h1>
         <div class="sub">${esc([s.device.manufacturer, s.device.model].filter(Boolean).join(' '))} · IP ${esc(s.ip)} · <span class="mono">${esc(s.stationId || '-')}</span>
-        · ${s.online ? `on <b>${esc(s.screen?.name || '-')}</b>` : `last seen ${ago(t.lastSeen)}`}</div></div>
-        ${s.cameraUrl ? `<a class="btn primary head-cam${s.online ? '' : ' off'}" href="${esc(s.cameraUrl)}" target="_blank" rel="noopener" title="${s.online ? 'Opens the live camera page served by this tablet' : 'Tablet is offline: the page may not open'}">${icon('camera', 16)}Live cameras</a>` : ''}</div>`;
+        · ${s.online ? `on <b>${esc(s.screen?.name || '-')}</b>` : `last seen ${ago(t.lastSeen)}`}</div></div></div>`;
       const problems = d.modules.reduce((a, m) => a + m.problems.length, 0);
-      const counts = { health: problems, issues: d.issueGroups.length };
+      const counts = { health: problems, issues: d.issueGroups.length, cameras: s.cameras ? s.cameras.notWorking : 0 };
       $('#sTabs').innerHTML = TABS.map(([k, l, ic]) => `<a href="${base}/${k}" class="${state.tab === k ? 'on' : ''}">${icon(ic, 17)}${l}${counts[k] ? `<span class="count">${counts[k]}</span>` : ''}</a>`).join('');
       const body = $('#sBody');
       if (state.tab === 'health') body.innerHTML = healthTab(d);
@@ -345,6 +350,7 @@ function stationView(id) {
       else if (state.tab === 'connection') body.innerHTML = connectionTab(d);
       else if (state.tab === 'logs') await refreshLogs(id, d);
       else if (state.tab === 'tablet') body.innerHTML = tabletTab(d);
+      else if (state.tab === 'cameras') body.innerHTML = camerasTab(d);
     },
   };
   return view;
@@ -552,6 +558,35 @@ async function refreshLogs(id, detail) {
   </tbody></table></div></div>`;
 }
 
+// CCTV cameras on this station: how many, which work, which don't and why. Status only (no recording, no live video).
+const CAM_STATUS = { CONNECTED: ['ok', 'Working'], CONNECTING: ['warn', 'Connecting'], RECONNECTING: ['warn', 'Reconnecting'] };
+function camerasTab(d) {
+  const c = d.summary.cameras || { list: [], total: 0, working: 0, notWorking: 0 };
+  const online = d.summary.online;
+  const head = `<div class="kpis">
+    ${kpi('camera', 'blue', 'Cameras on this station', c.total, 'configured on the tablet')}
+    ${kpi('check', 'green', 'Working', c.working, 'camera answering')}
+    ${kpi('x', c.notWorking ? 'red' : 'gray', 'Not working', c.notWorking, c.notWorking ? 'see the reason below' : 'none')}
+  </div>`;
+  const note = !online ? `<div class="alert-line warn" style="margin:0 0 18px">${icon('signalOff', 15)}<span>Tablet is not reachable: this is the last status received (${ago(d.tablet.lastSeen)}).</span></div>`
+    : c.error ? `<div class="alert-line" style="margin:0 0 18px">${icon('x', 15)}<span><b>Camera status could not be read:</b> ${esc(c.error)}</span></div>`
+    : c.serviceRunning === false ? `<div class="alert-line" style="margin:0 0 18px">${icon('x', 15)}<span><b>Camera service is not running on the tablet.</b> Open the app on the tablet to start it.</span></div>` : '';
+  if (!c.total) return `${head}${note}<div class="card empty">${icoBox('camera', 'blue')}<h2>No camera configured</h2><p>Add the camera from the Kiosk Technician app.</p></div>`;
+  return `${head}${note}<div class="card"><div class="card-head"><div class="ttl">${icoBox('camera', 'blue', 'sm')}<h2>Cameras</h2></div><span class="faint small">updates every few seconds</span></div>
+  <div class="table-wrap"><table><thead><tr><th>Camera</th><th>Status</th><th>Address</th><th>Network</th><th>Since</th><th>Last connected</th><th>Reason / last error</th></tr></thead><tbody>
+  ${c.list.map((x) => {
+    const [st, label] = CAM_STATUS[x.status] || ['error', x.status === 'UNKNOWN' ? 'No data' : 'Not working'];
+    const reason = x.working ? '' : [x.lastError, x.detail].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ');
+    return `<tr><td><b>${esc(x.name)}</b><div class="faint small mono">${esc(x.id || '')}</div></td>
+      <td>${pill(st, label)}${x.working ? '' : `<div class="faint small">${esc(x.status)}</div>`}</td>
+      <td class="mono small">${esc(x.address || '-')}</td><td class="small">${esc(x.network || '-')}</td>
+      <td class="small" style="white-space:nowrap">${x.since ? `${fmtDateTime(x.since)}<div class="faint">${ago(x.since)}</div>` : '-'}</td>
+      <td class="small" style="white-space:nowrap">${x.lastConnected ? ago(x.lastConnected) : '-'}</td>
+      <td class="small muted">${reason ? esc(reason) : '<span class="faint">-</span>'}${x.lastErrorAt && !x.working ? `<div class="faint">${fmtDateTime(x.lastErrorAt)}</div>` : ''}</td></tr>`;
+  }).join('')}
+  </tbody></table></div></div>`;
+}
+
 function tabletTab(d) {
   const s = d.tablet.lastStatus || {}; const dv = s.device || {}; const st = s.station || {};
   const row = (k, v) => `<dt>${esc(k)}</dt><dd>${v == null || v === '' ? '<span class="faint">-</span>' : v}</dd>`;
@@ -688,16 +723,6 @@ document.addEventListener('click', (e) => {
   if (state.expanded.has(k)) state.expanded.delete(k); else state.expanded.add(k);
   state.view?.refresh().catch(() => {});
 });
-
-// "Live cameras" inside a station card (the card itself is a link): open the tablet's camera page in a new tab.
-function openCam(e) {
-  const b = e.target.closest && e.target.closest('[data-href]');
-  if (!b || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
-  e.preventDefault(); e.stopPropagation();
-  window.open(b.dataset.href, '_blank', 'noopener');
-}
-document.addEventListener('click', openCam, true);
-document.addEventListener('keydown', openCam, true);
 
 // Tooltip for any element with data-tip (chart bars, timeline segments, bars).
 const tip = $('#tip');

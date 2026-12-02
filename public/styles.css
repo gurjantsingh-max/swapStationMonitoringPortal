@@ -73,20 +73,60 @@ svg.i, .nav svg, .ico svg { fill: none; stroke: currentColor; stroke-width: 1.8;
 .side {
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 22px;
-  background: var(--side); color: var(--side-text); padding: 20px 14px;
+  background:
+    radial-gradient(130% 40% at 0% 0%, rgba(37, 125, 224, .20), transparent 70%),
+    radial-gradient(120% 35% at 100% 100%, rgba(16, 185, 129, .14), transparent 70%),
+    var(--side);
+  color: var(--side-text); padding: 20px 14px;
   border-right: 1px solid var(--side-border);
 }
-.brand { display: flex; align-items: center; gap: 11px; color: #fff; padding: 2px 8px; }
+.brand { display: flex; align-items: center; gap: 12px; color: #fff; padding: 2px 6px; }
 .brand:hover { text-decoration: none; }
-.logo { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--hero); box-shadow: 0 6px 16px -4px rgba(61, 99, 224, .6); }
+.logo { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; flex: none;
+  background: linear-gradient(135deg, #10b981 0%, #1f8fe0 55%, #4f5fe6 100%); box-shadow: 0 8px 20px -6px rgba(16, 185, 129, .55); }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
-.brand-text b { font-size: 15px; letter-spacing: -.01em; }
-.brand-text small { color: var(--side-text-2); font-size: 12px; font-weight: 500; }
+.brand-text b { font-size: 16px; letter-spacing: -.01em; }
+.brand-text small { color: #6ee7b7; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; }
+
+/* Fleet card: a little charging cabinet + live numbers */
+.side-fleet { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  border: 1px solid rgba(255, 255, 255, .07); }
+.cabinet { width: 46px; height: 60px; flex: none; }
+.cab-body { fill: #1a2540; stroke: #33456e; stroke-width: 1.5; }
+.cab-screen { fill: #0d1527; stroke: #2a3a5e; }
+.cab-bolt { fill: none; stroke: #fbbf24; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cab-slots rect { fill: #0d1527; stroke: #2a3a5e; }
+.cab-batt .full { fill: #10b981; }
+.cab-batt .charge { fill: #34d399; transform-box: fill-box; transform-origin: bottom; animation: charge 2.6s ease-in-out infinite; }
+.cab-batt .c2 { animation-delay: 1.3s; }
+@keyframes charge { 0% { transform: scaleY(.15); fill: #fbbf24; } 60% { fill: #34d399; } 100% { transform: scaleY(1); fill: #10b981; } }
+.fleet-stats { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fleet-stats div { display: flex; flex-direction: column; line-height: 1.1; }
+.fleet-stats b { color: #fff; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fleet-stats b small { color: var(--side-text-2); font-size: 13px; font-weight: 600; }
+.fleet-stats span { color: var(--side-text-2); font-size: 11.5px; }
+
+/* Battery icon per station: charge level = state */
+.sbatt { position: relative; flex: none; width: 20px; height: 11px; border: 1.6px solid #5b6a88; border-radius: 3px; padding: 1px; }
+.sbatt::after { content: ''; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 3.5px; border-radius: 0 1px 1px 0; background: #5b6a88; }
+.sbatt i { display: block; height: 100%; border-radius: 1px; width: 0; }
+.sbatt.ok { border-color: #10b981; } .sbatt.ok::after { background: #10b981; } .sbatt.ok i { width: 100%; background: #10b981; }
+.sbatt.warn { border-color: #fbb315; } .sbatt.warn::after { background: #fbb315; } .sbatt.warn i { width: 55%; background: #fbb315; }
+.sbatt.error { border-color: #ef5350; } .sbatt.error::after { background: #ef5350; } .sbatt.error i { width: 22%; background: #ef5350; }
+
+/* Credit */
+.credit { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--side-text-2); padding-top: 2px; }
+.credit b { color: #fff; font-weight: 650; background: linear-gradient(90deg, #6ee7b7, #60a5fa); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.credit-bolt { font-size: 13px; }
+.credit-mobile { display: none; }
+@media (prefers-reduced-motion: reduce) { .cab-batt .charge { animation: none; } }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 10px; color: var(--side-text); font-weight: 550; }
 .nav a svg { width: 19px; height: 19px; opacity: .85; }
 .nav a:hover { background: var(--side-2); text-decoration: none; color: #fff; }
-.nav a.on { background: linear-gradient(90deg, rgba(75, 155, 240, .22), rgba(106, 76, 226, .12)); color: #fff; box-shadow: inset 2px 0 0 #4b9bf0; }
+.nav a.on { background: linear-gradient(90deg, rgba(16, 185, 129, .20), rgba(37, 125, 224, .12)); color: #fff; box-shadow: inset 3px 0 0 #10b981; }
+.nav a.on svg { opacity: 1; color: #6ee7b7; }
 .side-section { flex: 1; min-height: 0; }
 .side-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--side-text-2); padding: 0 12px 8px; }
 .side-stations { display: flex; flex-direction: column; gap: 1px; }
@@ -322,7 +362,9 @@ tr.detail td { background: var(--surface-2); }
 @media (max-width: 1000px) {
   .shell { grid-template-columns: 1fr; }
   .side { position: sticky; z-index: 20; height: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 14px; overflow: visible; }
-  .brand-text, .side-section, .theme { display: none; }
+  .brand-text, .side-section, .theme, .side-fleet, .side-foot .credit { display: none; }
+  .credit-mobile { display: flex; justify-content: center; padding: 8px 16px 24px; color: var(--text-3); }
+  .credit-mobile b { background: none; color: var(--text-2); }
   .nav { flex-direction: row; }
   .nav a span { display: none; }
   .side-foot { flex-direction: row; border: 0; padding: 0; margin-left: auto; }
@@ -356,10 +398,7 @@ tr.detail td { background: var(--surface-2); }
 .kpi .value { margin-top: 8px; }
 @media (max-width: 640px) { .kpi { display: block; } }
 
-/* Live cameras button (station card + station header) */
-.cam-row { display: flex; padding: 12px 20px 0; }
-.cam-row .btn { width: 100%; justify-content: center; }
-.cam-row .btn { padding: 7px 13px; }
-.station-head .head-cam { margin-left: auto; text-decoration: none; white-space: nowrap; }
-.station-head .head-cam.off { opacity: .55; }
-@media (max-width: 640px) { .station-head { flex-wrap: wrap; } .station-head .head-cam { margin-left: 0; } }
+/* Camera count line on the station card (status only) */
+.cam-row { display: flex; align-items: center; gap: 8px; padding: 12px 20px 0; font-size: 13px; }
+.cam-row.good .i { color: var(--good-text); }
+.cam-row.bad, .cam-row.bad .i { color: var(--bad-text); }

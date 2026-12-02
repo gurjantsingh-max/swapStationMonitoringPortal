@@ -164,6 +164,30 @@ function pick(e) {
     module: e.c.module, flow: e.c.flow, flowName: e.c.flowName, severity: e.c.severity, issue: e.c.issue, title: e.c.title, reason: e.c.reason, hint: e.c.hint, tag: e.c.tag };
 }
 
+// CCTV cameras configured on the tablet and whether each one answers. Status only: no recording, no live video.
+function cameraStatus(t) {
+  const rc = (t.lastStatus || {}).recorder || {};
+  const raw = rc.cameras && rc.cameras.length ? rc.cameras.map((c) => ({ id: c.id, name: c.name, config: c.config || {}, status: c.status || {} }))
+    : rc.camera && rc.camera.configured !== false ? [{ id: rc.camera.id, name: rc.camera.name, config: {}, status: rc.camera }] : [];
+  const list = raw.filter((c) => c.status.configured !== false).map((c) => {
+    const st = c.status;
+    return {
+      id: c.id, name: c.name || c.id || 'Camera',
+      address: st.address || (c.config.host ? `${c.config.host}:${c.config.port || 554}` : null),
+      network: st.networkInterface || null,
+      status: st.status || 'UNKNOWN', working: st.status === 'CONNECTED',
+      detail: st.detail || null, since: st.sinceMillis || null, lastConnected: st.lastConnectedMillis || null,
+      lastError: st.lastError || null, lastErrorAt: st.lastErrorMillis || null,
+    };
+  });
+  return {
+    known: !!t.lastStatus && !rc.error, error: rc.error || null,
+    serviceRunning: rc.service ? rc.service.running !== false : null,
+    total: list.length, working: list.filter((c) => c.working).length, notWorking: list.filter((c) => !c.working).length,
+    list,
+  };
+}
+
 function summary(t) {
   const s = t.lastStatus || {};
   const d = s.device || {};
@@ -175,8 +199,7 @@ function summary(t) {
     device: { manufacturer: d.manufacturer, model: d.model, androidVersion: d.androidVersion, appVersion: d.appVersion, battery: d.battery, network: d.network },
     screen: s.screen ? { id: s.screen.current, name: SCREENS[s.screen.current] || s.screen.current, since: s.screen.sinceMillis } : null,
     liveServer: s.liveServer ? s.liveServer.state : null,
-    // The recorder's own camera page on the tablet (same page as the app's "Live Cameras" button), Live tab.
-    cameraUrl: `http://${t.ip}:${(s.recorder && s.recorder.service && s.recorder.service.apiPort) || 8787}/#live`,
+    cameras: cameraStatus(t),
     activeSwap: s.activeSwap ? { step: s.activeSwap.step, swapId: s.activeSwap.swapId } : null,
     modules: mods.map((m) => ({ id: m.id, name: m.name, state: m.state, problems: m.problems.map((p) => p.title) })),
     openProblems: mods.reduce((a, m) => a + m.problems.length, 0),
