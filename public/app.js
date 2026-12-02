@@ -96,11 +96,74 @@ const STATE_COLOR = { ok: 'green', warn: 'amber', error: 'red', off: 'gray', unk
 
 // ------------------------------------------------------------------------------------------------ data
 
+// Served by server.js itself -> its API is on the same origin. Opened from GitHub Pages -> the API is the portal
+// computer on the station Wi-Fi (config.js, or ?portal=http://<ip>:8080). Devices that cannot reach it (not on that
+// Wi-Fi, or a browser that blocks an https page from calling a local http address) see the empty layout.
+const HOSTED = location.hostname.endsWith('.github.io');
+const PORTAL = (() => {
+  if (!HOSTED) return '';
+  const q = new URLSearchParams(location.search).get('portal');
+  let saved = null;
+  try { if (q) localStorage.setItem('portal', q); saved = localStorage.getItem('portal'); } catch (e) { /* storage blocked */ }
+  return (q || saved || window.PORTAL_URL || '').replace(/\/+$/, '');
+})();
+const conn = { live: !HOSTED, nextTry: 0 };
+const RETRY_MS = 15000; // while unreachable, try the portal again this often
+
 async function api(path, opts) {
-  const r = await fetch(path, opts);
+  if (!HOSTED) return parse(await fetch(path, opts));
+  if (!conn.live && Date.now() < conn.nextTry) return emptyData(path, opts);
+  let r;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+    // targetAddressSpace: lets Chrome call a local-network http address from this https page (it asks the user once).
+    r = await fetch(PORTAL + path, { ...opts, mode: 'cors', signal: ctl.signal, targetAddressSpace: 'local' }).finally(() => clearTimeout(t));
+  } catch (e) {
+    conn.live = false; conn.nextTry = Date.now() + RETRY_MS; showNetBanner();
+    return emptyData(path, opts);
+  }
+  if (!conn.live) { conn.live = true; showNetBanner(); }
+  return parse(r);
+}
+async function parse(r) {
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
   return body;
+}
+
+/** Same shapes as server.js, with nothing in them: the page draws its full layout with no data. */
+function emptyData(path, opts) {
+  if (opts && opts.method && opts.method !== 'GET') throw new Error('Connect this device to the station Wi-Fi to change tablets.');
+  const p = path.split('?')[0];
+  const counts = { completed: 0, failed: 0, cancelled: 0, active: 0, total: 0 };
+  const scan = { running: false, subnets: [], scanned: 0, total: 0, found: 0, lastRun: 0 };
+  if (p === '/api/overview') {
+    return { serverTime: Date.now(), portal: { addresses: [], port: 8080, scan },
+      totals: { stations: 0, online: 0, swapsToday: { ...counts }, problemsNow: 0, stationsWithProblems: 0, issuesToday: 0, connectionLostToday: 0 }, stations: [] };
+  }
+  if (p === '/api/swaps') {
+    const perDay = [];
+    for (let i = 29; i >= 0; i--) { const d = new Date(Date.now() - i * 86400e3); perDay.push({ day: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, completed: 0, failed: 0, cancelled: 0 }); }
+    return { counts, perDay, swaps: [] };
+  }
+  if (p === '/api/tablets') return { tablets: [], scan, subnets: [] };
+  throw new Error('Station data is only available on the station Wi-Fi.');
+}
+
+function showNetBanner() {
+  const el = $('#netBanner');
+  if (!HOSTED || conn.live) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.innerHTML = `<div class="callout">${icoBox('signalOff', 'amber', 'sm')}
+    <div><b>No live data: this device is not connected to the station Wi-Fi.</b>
+      <div class="muted small" style="margin-top:4px">You are seeing the portal layout only. Join the station Wi-Fi and this page fills in by itself.
+      If it stays empty on the Wi-Fi (Firefox, Safari), open the portal directly.</div></div>
+    <div class="row">${PORTAL ? `<a class="btn primary" href="${esc(PORTAL)}/">Open live portal</a>` : ''}
+      <button class="btn" id="setPortal">Portal address</button></div></div>`;
+  $('#setPortal').onclick = () => {
+    const v = prompt('Address of the portal computer on the station Wi-Fi', PORTAL || 'http://192.168.0.160:8080');
+    if (v) { const u = new URL(location.href); u.searchParams.set('portal', v.trim()); location.href = u.toString(); }
+  };
 }
 
 function setLive(ok, text) {
@@ -150,7 +213,10 @@ function route() {
   else view = overviewView();
   state.view = view;
   const tick = async () => {
-    try { await view.refresh(); state.lastOk = Date.now(); } catch (e) { setLive(false, `Portal error: ${e.message}`); }
+    try {
+      await view.refresh();
+      if (conn.live) state.lastOk = Date.now(); else { state.lastOk = null; setLive(false, 'Not on station Wi-Fi'); }
+    } catch (e) { setLive(false, conn.live ? `Portal error: ${e.message}` : e.message); }
   };
   tick();
   state.timer = setInterval(tick, REFRESH_MS);
@@ -193,6 +259,11 @@ function overviewView() {
         kpi('signalOff', 'violet', 'Connection drops', t.connectionLostToday, `today · ${t.issuesToday} issue events`),
       ].join('');
       $('#ovCount').textContent = `${t.stations} total`;
+      if (!d.stations.length && !conn.live) {
+        $('#ovGrid').innerHTML = `<div class="card empty">${icoBox('signalOff', 'amber')}<h2>Stations appear here on the station Wi-Fi</h2>
+          <p>Live tablets, swaps and issues are only visible from a phone or laptop connected to the same Wi-Fi as the portal computer.</p></div>`;
+        return;
+      }
       if (!d.stations.length) {
         $('#ovGrid').innerHTML = `<div class="card empty">${icoBox('radar', 'blue')}<h2>No tablets connected yet</h2>
           <p>The portal looks for tablets on this Wi-Fi every 10 minutes (port 8789).<br>Make sure the updated Swap Station app is running on the tablet, then

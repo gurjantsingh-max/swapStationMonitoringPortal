@@ -18,6 +18,8 @@ const PORT = Number(process.env.PORT || 8080);
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PUBLIC = path.join(__dirname, 'public');
 const DAY = 86400e3;
+// Web pages on other sites allowed to read this portal's API (the GitHub Pages copy of public/).
+const ALLOW_ORIGINS = (process.env.ALLOW_ORIGINS || 'https://gurjantsingh-max.github.io').split(',').map((s) => s.trim()).filter(Boolean);
 
 const store = new Store(DATA_DIR);
 const poller = new Poller(store);
@@ -336,6 +338,16 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   req.query = url.searchParams;
   if (url.pathname.startsWith('/api/')) {
+    const origin = req.headers.origin;
+    if (origin && ALLOW_ORIGINS.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Private-Network', 'true'); // Chrome: public https page -> LAN address
+    }
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' });
+      return res.end();
+    }
     const r = routes.find((x) => x.method === req.method && x.re.test(url.pathname));
     if (!r) return send(res, 404, { error: 'Not found' });
     try {

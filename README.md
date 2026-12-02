@@ -53,6 +53,18 @@ Options: `PORT=9000` (portal port), `DATA_DIR=/path` (where history is kept), `N
 **Try it without a tablet:** `npm run demo` starts two simulated tablets with 3 days of history and opens the portal
 on port 8080 (`tools/mock-tablet.js`, same API as the real app).
 
+### Public link (GitHub Pages)
+`public/` is also published to **https://gurjantsingh-max.github.io/swapStationMonitoringPortal/**
+(`.github/workflows/pages.yml`, on every push to `main`).
+
+- **Anyone, anywhere** opening that link sees the portal's layout with **no data** (empty overview, swaps, tablets).
+- A device **on the station Wi-Fi** sees **live data**: the page calls the portal computer set in `public/config.js`
+  (`http://192.168.0.160:8080`). Chrome / Edge ask once to *"access devices on your local network"*: choose Allow.
+  Firefox and Safari block this, so there the page shows an **Open live portal** button (goes to the portal directly).
+- The portal computer must be running `npm start`. Its IP should not change: reserve it in the router, or edit
+  `config.js` and push (a visitor can also use **Portal address** in the banner, or `?portal=http://<ip>:8080`).
+- `server.js` only lets that GitHub Pages site read its API (`ALLOW_ORIGINS=` to change). Data never goes to GitHub.
+
 ### If a tablet is not found
 - The tablet and the portal computer must be on the **same Wi-Fi / subnet**. Guest Wi-Fi and many routers with
   **"AP isolation" / "client isolation"** block devices from talking to each other: turn it off.
@@ -125,6 +137,6 @@ server.js            HTTP server + JSON API for the browser
 lib/poller.js        polls tablets, offline detection, network scan
 lib/store.js         data/tablets.json, data/swaps.json, data/events/<deviceId>.jsonl
 lib/analyze.js       module / flow / reason / hint for every event, live module health
-public/              the web page (no external libraries or fonts)
+public/              the web page (no external libraries or fonts); public/config.js = portal address for the Pages copy
 tools/mock-tablet.js simulated tablet for testing
 ```

@@ -112,6 +112,11 @@ svg.i, .nav svg, .ico svg { fill: none; stroke: currentColor; stroke-width: 1.8;
 
 .content { min-width: 0; }
 main { max-width: 1360px; margin: 0 auto; padding: 28px 32px 48px; }
+/* Shown on the GitHub Pages copy when this device cannot reach the portal computer on the station Wi-Fi. */
+.net-banner { max-width: 1360px; margin: 20px auto 0; padding: 0 32px; }
+.net-banner .callout { align-items: center; flex-wrap: wrap; }
+.net-banner .callout > div { flex: 1; min-width: 220px; }
+.net-banner .callout .row { gap: 8px; flex-wrap: wrap; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
 .page-head .sub { color: var(--text-2); margin-top: 4px; }
 .crumb { font-size: 12.5px; color: var(--text-3); margin-bottom: 6px; }
@@ -326,6 +331,7 @@ tr.detail td { background: var(--surface-2); }
 }
 @media (max-width: 640px) {
   main { padding: 18px 16px 40px; }
+  .net-banner { padding: 0 16px; margin-top: 16px; }
   .live #liveText { display: none; }
   .grid { grid-template-columns: 1fr; }
   .hero { padding: 20px; }
