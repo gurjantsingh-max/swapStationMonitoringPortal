@@ -10,6 +10,8 @@ A web portal that shows what is happening on every Swap Station tablet on the sa
   the tablet's network drops, app restarts, a 24-hour timeline, and the tablet's own detailed MQTT log.
 - **Flow & logs:** every log line from the tablet, filterable by module, flow, level and text.
 - **Tablet info:** model, Android, app version, IP, Wi-Fi/internet, battery, storage, memory, station id, broker.
+- **Live cameras:** a button on each station card (when the tablet is online) and at the top of the station page
+  opens the tablet's live camera page in a new tab (see [Live cameras](#live-cameras)).
 
 Nothing to install except Node.js 18+. No internet needed. The portal keeps history on its own disk, so you still
 see it after the tablet rotates its logs (tablets keep about 10 MB of logs and 7 days of swaps).
@@ -58,6 +60,20 @@ on port 8080 (`tools/mock-tablet.js`, same API as the real app).
   `Connection refused` = tablet reachable but the app is not running / old app version. Timeout = network blocks it.
 - The portal computer's firewall must allow incoming port 8080 for other people to open the page
   (Ubuntu: `sudo ufw allow 8080/tcp`).
+
+### Live cameras
+The **Live cameras** button opens the same page as the **Live Cameras** button in the tablet app: the IP camera
+recorder's own page on the tablet, on its Live tab (camera picker when there are several):
+
+```
+http://<tablet-ip>:<recorder port>/#live        e.g. http://192.168.0.77:8787/#live
+```
+
+- The port is the recorder's `apiPort` from the tablet's status (`recorder.service.apiPort`), else **8787**.
+- The video goes straight from the tablet to your browser, not through the portal. So the phone / laptop opening
+  it must itself be on the **same Wi-Fi** as the tablet (the recorder only accepts LAN devices).
+- If it does not open: check `curl http://<tablet-ip>:8787/` from that device, and that the **CCTV** module on the
+  Health tab shows the recorder service running.
 
 ## Monitor API on the tablet (port 8789, GET only, LAN clients only)
 
