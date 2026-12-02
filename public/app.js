@@ -173,22 +173,29 @@ function setLive(ok, text) {
 setInterval(() => { if (state.lastOk) setLive(Date.now() - state.lastOk < 10000, `Live · ${fmtTime(state.lastOk)}`); }, 1000);
 
 // Sidebar: every station with its state, refreshed with the page.
+const SIDE_STATUS = { ok: 'All OK', warn: 'Warning', error: 'Problem', off: 'Offline' };
 function renderSide(stations) {
   const el = $('#sideStations');
+  renderHealth(stations);
   if (!stations.length) { el.innerHTML = '<span class="side-empty">No tablets yet</span>'; return; }
   el.innerHTML = stations.map((s) => {
     const st = stationState(s);
-    const tip = st === 'off' ? 'Offline' : STATE_LABEL[st] || st;
-    // A small battery whose charge shows the station's state: full green = all OK, half amber = warning, low red = problem, empty = offline.
+    const tip = SIDE_STATUS[st] || st;
     return `<a href="#/station/${encodeURIComponent(s.deviceId)}" class="${state.stationId === s.deviceId ? 'on' : ''}" title="${esc(s.label)}: ${esc(tip)}">
-      <span class="sbatt ${st}" aria-label="${esc(tip)}"><i></i></span><span>${esc(s.label)}</span>${s.openProblems ? `<span class="n">${s.openProblems}</span>` : ''}</a>`;
+      <span class="sdot ${st}" aria-hidden="true"></span><span class="st-text"><b>${esc(s.label)}</b><small class="${st}">${esc(tip)}</small></span>${s.openProblems ? `<span class="n" title="Open problems">${s.openProblems}</span>` : ''}</a>`;
   }).join('');
 }
-function renderFleet(d) {
-  $('#fleetOnline').innerHTML = `${d.totals.online}<small>/${d.totals.stations}</small>`;
-  $('#fleetSwaps').textContent = d.totals.swapsToday.completed;
+// Fleet health card: one bar segment per state, sized by how many stations are in it.
+function renderHealth(stations) {
+  const n = { ok: 0, warn: 0, error: 0, off: 0 };
+  stations.forEach((s) => { n[stationState(s)]++; });
+  const online = stations.length - n.off;
+  $('#healthOnline').innerHTML = `${online}<small> / ${stations.length} online</small>`;
+  const order = ['ok', 'warn', 'error', 'off'].filter((k) => n[k]);
+  $('#healthBar').innerHTML = order.length ? order.map((k) => `<i class="${k}" style="flex:${n[k]}" title="${n[k]} ${SIDE_STATUS[k]}"></i>`).join('') : '<i style="flex:1"></i>';
+  $('#healthLegend').innerHTML = order.length ? order.map((k) => `<span class="${k}">${n[k]} ${SIDE_STATUS[k].toLowerCase()}</span>`).join('') : 'No stations yet';
 }
-async function overview() { const d = await api('/api/overview'); renderSide(d.stations); renderFleet(d); return d; }
+async function overview() { const d = await api('/api/overview'); renderSide(d.stations); return d; }
 
 // Theme switch (auto / light / dark), remembered in this browser.
 function applyThemeButtons() {
